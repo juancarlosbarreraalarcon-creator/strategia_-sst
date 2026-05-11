@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Cursus - Conocimiento en Movimiento</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: { 50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 800: '#1e293b', 900: '#0f172a' },
+                        violet: { 100: '#ede9fe', 500: '#8b5cf6', 600: '#7c3aed', 900: '#4c1d95' },
+                        blue: { 100: '#dbeafe', 500: '#3b82f6', 900: '#1e3a8a' },
+                        emerald: { 100: '#d1fae5', 500: '#10b981', 900: '#064e3b' }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Librerías Externas Requeridas -->
+    <!-- SheetJS (XLSX) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- PapaParse -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- jsPDF & AutoTable -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        /* Custom Scrollbar for premium feel (Light Mode) */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #8b5cf6; border-radius: 4px; }
+
+        .tab-active { border-bottom: 2px solid #7c3aed; color: #7c3aed; font-weight: bold; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(0,0,0,0.05); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- Header Premium (Light) -->
+    <header class="bg-white border-b border-violet-200 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="p-1.5 bg-violet-100 rounded-lg">
+                    <i data-lucide="activity" class="text-violet-600 w-6 h-6"></i>
+                </div>
+                <h1 class="text-2xl font-bold tracking-wide text-slate-800 flex items-baseline gap-2">
+                    Cursus
+                    <span class="text-xs font-medium text-violet-600 tracking-normal italic">(Conocimiento en Movimiento)</span>
+                </h1>
+            </div>
+            <!-- Navegación: Buscador Primero -->
+            <nav class="flex space-x-6 h-full">
+                <button onclick="switchTab('tab-buscador')" id="nav-buscador" class="tab-active px-3 py-4 text-sm transition-colors hover:text-violet-600 flex items-center gap-2">
+                    <i data-lucide="search" class="w-4 h-4"></i> Buscador & Reportes
+                </button>
+                <button onclick="switchTab('tab-carga')" id="nav-carga" class="px-3 py-4 text-sm font-medium text-slate-500 transition-colors hover:text-violet-600 flex items-center gap-2">
+                    <i data-lucide="database" class="w-4 h-4"></i> Carga de Datos
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <!-- Tab 1: Buscador & Reportes (Ahora es el Principal) -->
+        <section id="tab-buscador" class="space-y-6">
+            
+            <!-- Mensaje de Bienvenida -->
+            <div id="welcome-message" class="bg-violet-50 border border-violet-200 rounded-xl p-5 flex items-start gap-4 shadow-sm relative overflow-hidden">
+                <div class="absolute right-0 top-0 w-32 h-32 bg-violet-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
+                <div class="bg-white p-2 rounded-full shadow-sm border border-violet-100 flex-shrink-0 z-10">
+                    <i data-lucide="sparkles" class="w-6 h-6 text-violet-500"></i>
+                </div>
+                <div class="z-10">
+                    <h2 class="text-lg font-bold text-violet-900">¡Bienvenido al Buscador de Cumplimiento!</h2>
+                    <p class="text-sm text-slate-600 mt-1">
+                        Para consultar el nivel de cumplimiento y los reportes de inducción, por favor <strong>ingresa uno o varios números de cédula</strong> en el panel de la izquierda. 
+                        <br><span class="text-xs text-slate-500 block mt-2">* Recuerda que debes cargar los archivos de Excel en la pestaña "Carga de Datos" antes de realizar consultas.</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Panel de Búsqueda -->
+                <div class="glass-panel rounded-xl p-6 lg:col-span-1 h-fit">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i data-lucide="search-check" class="text-violet-600"></i> Consulta Múltiple
+                    </h3>
+                    <p class="text-xs text-slate-500 mb-4">Ingresa las cédulas separadas por coma, espacio o salto de línea.</p>
+                    <textarea id="search-input" rows="5" class="w-full bg-white border border-slate-300 rounded-lg p-3 text-sm text-slate-800 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 mb-4 resize-none placeholder-slate-400 shadow-inner" placeholder="Ej: 1020761301, 79652995..."></textarea>
+                    
+                    <div class="flex flex-col gap-3">
+                        <button onclick="executeSearch()" class="bg-violet-600 hover:bg-violet-700 text-white font-bold py-2 px-4 rounded-lg flex justify-center items-center gap-2 transition-colors shadow-md shadow-violet-600/20">
+                            <i data-lucide="play" class="w-4 h-4"></i> Analizar Cédulas
+                        </button>
+                        <button onclick="clearSearch()" class="bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 font-bold py-2 px-4 rounded-lg flex justify-center items-center gap-2 transition-colors shadow-sm">
+                            <i data-lucide="eraser" class="w-4 h-4 text-slate-500"></i> Limpiar Consulta
+                        </button>
+                        <button onclick="exportToPDF()" id="btn-export" class="hidden bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold py-2 px-4 rounded-lg flex justify-center items-center gap-2 transition-colors shadow-sm">
+                            <i data-lucide="file-down" class="w-4 h-4 text-violet-600"></i> Exportar Informe PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Gráficas Resumen -->
+                <div class="glass-panel rounded-xl p-6 lg:col-span-2 hidden" id="charts-container">
+                    <h3 class="text-lg font-bold text-slate-800 mb-4">Resumen de la Consulta</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="h-48 relative w-full">
+                            <canvas id="chartNiveles"></canvas>
+                        </div>
+                        <div class="h-48 relative w-full">
+                            <canvas id="chartFase3"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contenedor de Resultados -->
+            <div id="results-container" class="space-y-6 hidden">
+                
+                <!-- Resultados CLAP -->
+                <div class="glass-panel rounded-xl overflow-hidden border border-slate-200">
+                    <div class="bg-violet-100/50 p-4 border-b border-slate-200 flex justify-between items-center">
+                        <h3 class="font-bold text-violet-900 flex items-center gap-2">
+                            <i data-lucide="award" class="text-violet-600"></i> Nivel de Cumplimiento CLAP
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-700">
+                            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-6 py-3 font-semibold">Cédula</th>
+                                    <th class="px-6 py-3 font-semibold">Nombre</th>
+                                    <th class="px-6 py-3 font-semibold">Empresa</th>
+                                    <th class="px-6 py-3 font-semibold">Nombre del Curso</th>
+                                    <th class="px-6 py-3 text-center font-semibold">Fecha</th>
+                                    <th class="px-6 py-3 text-center font-semibold">Estado</th>
+                                    <th class="px-6 py-3 text-center font-semibold">Nivel Alcanzado</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-clap" class="divide-y divide-slate-100">
+                                <!-- Filas dinámicas -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Resultados Fase III Subsuelo -->
+                <div class="glass-panel rounded-xl overflow-hidden border border-slate-200">
+                    <div class="bg-blue-50/50 p-4 border-b border-slate-200 flex justify-between items-center">
+                        <h3 class="font-bold text-blue-900 flex items-center gap-2">
+                            <i data-lucide="layers" class="text-blue-600"></i> Fase III - Subsuelo
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-700">
+                            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-6 py-3 font-semibold">Cédula</th>
+                                    <th class="px-6 py-3 font-semibold">Nombre</th>
+                                    <th class="px-6 py-3 font-semibold">Empresa</th>
+                                    <th class="px-6 py-3 font-semibold">Fecha</th>
+                                    <th class="px-6 py-3 text-center font-semibold">Calificación</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-subsuelo" class="divide-y divide-slate-100">
+                                <!-- Filas dinámicas -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Resultados Fase III P&C -->
+                <div class="glass-panel rounded-xl overflow-hidden border border-slate-200">
+                    <div class="bg-emerald-50/50 p-4 border-b border-slate-200 flex justify-between items-center">
+                        <h3 class="font-bold text-emerald-900 flex items-center gap-2">
+                            <i data-lucide="drill" class="text-emerald-600"></i> Fase III - Perforación
+                        </h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-700">
+                            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-6 py-3 font-semibold">Cédula</th>
+                                    <th class="px-6 py-3 font-semibold">Nombre</th>
+                                    <th class="px-6 py-3 font-semibold">Empresa</th>
+                                    <th class="px-6 py-3 font-semibold">Fecha</th>
+                                    <th class="px-6 py-3 text-center font-semibold">Calificación</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-pyc" class="divide-y divide-slate-100">
+                                <!-- Filas dinámicas -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Tab 2: Carga de Datos (Ahora Oculta por Defecto) -->
+        <section id="tab-carga" class="hidden space-y-6">
+            <div class="mb-8 bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Integración de Fuentes de Datos</h2>
+                <p class="text-slate-500 text-sm">Sube los archivos Excel o CSV aquí. El sistema identificará automáticamente los encabezados y extraerá la información relevante en la memoria temporal del navegador.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <!-- Card CLAP -->
+                <div class="glass-panel rounded-xl p-6 flex flex-col items-center justify-center text-center border-2 border-transparent hover:border-violet-200 transition-all shadow-sm hover:shadow-md">
+                    <div class="w-16 h-16 bg-violet-50 rounded-full flex items-center justify-center mb-4">
+                        <i data-lucide="file-spreadsheet" class="text-violet-600 w-8 h-8"></i>
+                    </div>
+                    <h3 class="font-bold text-lg text-slate-800 mb-1">Base de Datos CLAP</h3>
+                    <p class="text-xs text-slate-500 mb-4">Requiere pestañas: "Detalle Clap" y "Resumen Presencial (Forms)"</p>
+                    <input type="file" id="file-clap" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event, 'clap')">
+                    <label for="file-clap" class="cursor-pointer bg-violet-100 text-violet-700 hover:bg-violet-200 hover:text-violet-800 px-4 py-2 rounded-lg text-sm font-bold transition-colors w-full border border-violet-200">
+                        Seleccionar Archivo
+                    </label>
+                    <div id="status-clap" class="mt-3 text-sm font-medium text-slate-400 flex items-center gap-2">
+                        <i data-lucide="circle-dashed" class="w-4 h-4"></i> Pendiente
+                    </div>
+                </div>
+
+                <!-- Card Subsuelo -->
+                <div class="glass-panel rounded-xl p-6 flex flex-col items-center justify-center text-center border-2 border-transparent hover:border-blue-200 transition-all shadow-sm hover:shadow-md">
+                    <div class="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-4">
+                        <i data-lucide="layers" class="text-blue-600 w-8 h-8"></i>
+                    </div>
+                    <h3 class="font-bold text-lg text-slate-800 mb-1">Fase III Subsuelo</h3>
+                    <p class="text-xs text-slate-500 mb-4">Archivo consolidado de operaciones Subsuelo</p>
+                    <input type="file" id="file-subsuelo" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event, 'subsuelo')">
+                    <label for="file-subsuelo" class="cursor-pointer bg-blue-50 text-blue-700 hover:bg-blue-100 hover:text-blue-800 px-4 py-2 rounded-lg text-sm font-bold transition-colors w-full border border-blue-200">
+                        Seleccionar Archivo
+                    </label>
+                    <div id="status-subsuelo" class="mt-3 text-sm font-medium text-slate-400 flex items-center gap-2">
+                        <i data-lucide="circle-dashed" class="w-4 h-4"></i> Pendiente
+                    </div>
+                </div>
+
+                <!-- Card P&C -->
+                <div class="glass-panel rounded-xl p-6 flex flex-col items-center justify-center text-center border-2 border-transparent hover:border-emerald-200 transition-all shadow-sm hover:shadow-md">
+                    <div class="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mb-4">
+                        <i data-lucide="drill" class="text-emerald-600 w-8 h-8"></i>
+                    </div>
+                    <h3 class="font-bold text-lg text-slate-800 mb-1">Fase III Perforación</h3>
+                    <p class="text-xs text-slate-500 mb-4">Archivo consolidado de proyectos P&C</p>
+                    <input type="file" id="file-pyc" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event, 'pyc')">
+                    <label for="file-pyc" class="cursor-pointer bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800 px-4 py-2 rounded-lg text-sm font-bold transition-colors w-full border border-emerald-200">
+                        Seleccionar Archivo
+                    </label>
+                    <div id="status-pyc" class="mt-3 text-sm font-medium text-slate-400 flex items-center gap-2">
+                        <i data-lucide="circle-dashed" class="w-4 h-4"></i> Pendiente
+                    </div>
+                </div>
+            </div>
+            
+            <div id="global-loading" class="hidden mt-8 p-4 bg-violet-50 rounded-lg text-center font-semibold text-violet-700 animate-pulse border border-violet-100">
+                Procesando datos en memoria... Esto puede tomar unos segundos.
+            </div>
+        </section>
+
+    </main>
+
+    <!-- JS Logic -->
+    <script>
+        // Inicializar Iconos
+        lucide.createIcons();
+
+        // Estado Global en Memoria
+        const Database = {
+            clap: [],
+            subsuelo: [],
+            pyc: []
+        };
+
+        // Reglas de Negocio CLAP - Expandidas para mayor precisión en coincidencias
+        const REQUIRED_COURSES = {
+            BASIC: [
+                { id: 'riesgos', keys: ['analisis de riesgos', 'analisis de riesgo'] },
+                { id: 'monitoreo', keys: ['monitoreo', 'atmosfera', 'atmosferas'] },
+                { id: 'altura', keys: ['altura', 'alturas'] },
+                { id: 'excavaciones', keys: ['excavacion', 'excavaciones'] },
+                { id: 'confinados', keys: ['confinado', 'confinados'] },
+                { id: 'lmc', keys: ['lmc', 'levantamiento mecanico', 'levantamiento de carga'] },
+                { id: 'sas', keys: ['sas', 'aislamiento seguro'] },
+                { id: 'mase', keys: ['mase'] },
+                { id: 'saes', keys: ['saes', 'aislamiento electrico'] }
+            ],
+            MEDIUM: [
+                { id: 'desarrollo', keys: ['desarrollo seguro'] },
+                { id: 'guia_control', keys: ['guia de entrenamiento', 'control de trabajo', 'basico de control'] }
+            ],
+            ADVANCED: [
+                { id: 'practicas_i', keys: ['practicas seguras i', 'practica segura 1', 'practicas seguras 1'] }
+            ]
+        };
+
+        let chartNivelesInstance = null;
+        let chartFase3Instance = null;
+        let currentReportData = { clap: [], subsuelo: [], pyc: [] };
+
+        // --- Navegación Tabs ---
+        function switchTab(tabId) {
+            document.getElementById('tab-carga').classList.add('hidden');
+            document.getElementById('tab-buscador').classList.add('hidden');
+            
+            document.getElementById('nav-carga').classList.remove('tab-active', 'text-violet-600', 'font-bold');
+            document.getElementById('nav-carga').classList.add('text-slate-500');
+            
+            document.getElementById('nav-buscador').classList.remove('tab-active', 'text-violet-600', 'font-bold');
+            document.getElementById('nav-buscador').classList.add('text-slate-500');
+
+            document.getElementById(tabId).classList.remove('hidden');
+            
+            const activeNav = document.getElementById('nav-' + tabId.split('-')[1]);
+            activeNav.classList.add('tab-active', 'text-violet-600', 'font-bold');
+            activeNav.classList.remove('text-slate-500');
+
+            if(tabId === 'tab-buscador' && chartNivelesInstance) {
+                chartNivelesInstance.resize();
+                chartFase3Instance.resize();
+            }
+        }
+
+        // --- Procesamiento de Archivos ---
+        function setStatus(id, text, type) {
+            const el = document.getElementById(`status-${id}`);
+            let icon = 'circle-dashed';
+            let color = 'text-slate-400';
+            if(type === 'success') { icon = 'check-circle'; color = 'text-emerald-600'; }
+            if(type === 'error') { icon = 'x-circle'; color = 'text-red-600'; }
+            if(type === 'loading') { icon = 'loader-2'; color = 'text-violet-600 animate-spin'; }
+            
+            el.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i> <span class="${color}">${text}</span>`;
+            lucide.createIcons();
+            
+            if(Database.clap.length > 0 || Database.subsuelo.length > 0 || Database.pyc.length > 0) {
+                const welcomeMsg = document.getElementById('welcome-message');
+                if(welcomeMsg) {
+                    welcomeMsg.style.display = 'none';
+                }
+            }
+        }
+
+        async function handleFileUpload(event, dbName) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            setStatus(dbName, 'Procesando...', 'loading');
+            document.getElementById('global-loading').classList.remove('hidden');
+            
+            try {
+                const data = await readFileAsArrayBuffer(file);
+                const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                
+                let extractedData = [];
+
+                if (dbName === 'clap') {
+                    const sheetDetalle = findSheet(workbook, ['detalle clap', 'detalle']);
+                    const sheetForms = findSheet(workbook, ['resumen presencial', 'forms']);
+                    
+                    if (sheetDetalle) extractedData = extractedData.concat(extractDataWithRealHeaders(workbook.Sheets[sheetDetalle]));
+                    if (sheetForms) extractedData = extractedData.concat(extractDataWithRealHeaders(workbook.Sheets[sheetForms]));
+                    
+                    if(extractedData.length === 0) {
+                        extractedData = extractDataWithRealHeaders(workbook.Sheets[workbook.SheetNames[0]]);
+                    }
+                } else {
+                    extractedData = extractDataWithRealHeaders(workbook.Sheets[workbook.SheetNames[0]]);
+                }
+
+                Database[dbName] = standardizeData(extractedData, dbName);
+                setStatus(dbName, `${Database[dbName].length} registros cargados`, 'success');
+                
+            } catch (error) {
+                console.error(error);
+                setStatus(dbName, 'Error al procesar', 'error');
+            } finally {
+                document.getElementById('global-loading').classList.add('hidden');
+            }
+        }
+
+        function readFileAsArrayBuffer(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = (e) => reject(e);
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        function findSheet(workbook, keywords) {
+            return workbook.SheetNames.find(name => {
+                const lower = name.toLowerCase();
+                return keywords.some(kw => lower.includes(kw));
+            });
+        }
+
+        function extractDataWithRealHeaders(worksheet) {
+            const range = XLSX.utils.decode_range(worksheet['!ref']);
+            let headerRowIndex = 0;
+            
+            for (let R = range.s.r; R <= Math.min(range.e.r, 100); ++R) {
+                let cellCount = 0;
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const cell = worksheet[XLSX.utils.encode_cell({c: C, r: R})];
+                    if (cell && cell.v !== undefined && cell.v !== null && String(cell.v).trim() !== "") {
+                        cellCount++;
+                    }
+                }
+                if (cellCount >= 3) {
+                    headerRowIndex = R;
+                    break;
+                }
+            }
+            return XLSX.utils.sheet_to_json(worksheet, { range: headerRowIndex, defval: null });
+        }
+
+        // --- Normalización Inteligente ---
+        function normalizeString(str) {
+            if (!str) return '';
+            return String(str).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+        }
+
+        function cleanCourseName(name) {
+            let n = normalizeString(name);
+            n = n.replace(/^[0-9\-\s]+/, ''); // Remueve prefijos numéricos
+            return n;
+        }
+
+        function extractDate(val) {
+            if (!val) return null;
+            if (val instanceof Date) return val;
+            
+            if (typeof val === 'number') {
+                return new Date(Math.round((val - 25569) * 86400 * 1000));
+            }
+
+            if (typeof val === 'string') {
+                const str = val.toLowerCase().trim();
+                const months = {ene:0,feb:1,mar:2,abr:3,may:4,jun:5,jul:6,ago:7,sep:8,oct:9,nov:10,dic:11};
+                const parts = str.split(/[-\/]/); 
+                if (parts.length >= 3) {
+                    let d = parseInt(parts[0]);
+                    let m = months[parts[1].substring(0,3)];
+                    let y = parseInt(parts[2]);
+                    if (!isNaN(y) && y < 100) y += 2000;
+                    if (!isNaN(d) && m !== undefined && !isNaN(y)) return new Date(y, m, d);
+                }
+                let dNative = new Date(val);
+                if(!isNaN(dNative)) return dNative;
+            }
+            return null;
+        }
+
+        // Función Mejorada: Ahora respeta prioridades y permite ignorar columnas conflictivas
+        function findKey(obj, keywords, excludes = []) {
+            const keys = Object.keys(obj);
+            
+            // Busca siguiendo el orden de prioridad del array keywords
+            for (let kw of keywords) {
+                for (let k of keys) {
+                    const normK = normalizeString(k);
+                    if (normK.includes(kw)) {
+                        let isExcluded = excludes.some(ex => normK.includes(ex));
+                        if (!isExcluded) return k;
+                    }
+                }
+            }
+            return null;
+        }
+
+        function standardizeData(rawData, source) {
+            return rawData.map(row => {
+                // Al identificar los campos, bloqueamos palabras que nos llevan a la columna equivocada
+                const idKey = findKey(row, ['identificacion', 'cedula', 'documento']);
+                const nameKey = findKey(row, ['colaborador', 'nombre', 'nombres'], ['curso', 'instructor']);
+                const compKey = findKey(row, ['empresa', 'compania']);
+                const dateKey = findKey(row, ['finalizacion', 'registre la fecha', 'fecha', 'inicio'], ['contrato']);
+                // Clave: Buscar "nombre curso" ignorando IDs
+                const courseKey = findKey(row, ['nombre curso', 'curso', 'practica'], ['id', 'estado', 'fecha', 'progreso']);
+                const scoreKey = findKey(row, ['calificacion', 'puntos', 'total de puntos']);
+                const statusKey = findKey(row, ['estado del curso', 'estado'], ['usuario']);
+
+                let standardRow = {
+                    id: idKey ? String(row[idKey]).trim() : '',
+                    name: nameKey ? row[nameKey] : 'Desconocido',
+                    company: compKey ? row[compKey] : 'N/A',
+                    date: dateKey ? extractDate(row[dateKey]) : null,
+                    courseRaw: courseKey ? String(row[courseKey]).trim() : 'Curso Desconocido',
+                    courseNorm: courseKey ? cleanCourseName(row[courseKey]) : '',
+                    score: scoreKey ? row[scoreKey] : 'N/A',
+                    statusStr: statusKey ? String(row[statusKey]).toLowerCase().trim() : 'aprobado'
+                };
+
+                return standardRow;
+            }).filter(r => r.id !== ''); 
+        }
+
+        // --- Lógica de Negocio (Búsqueda y Niveles) ---
+        function executeSearch() {
+            const welcomeMsg = document.getElementById('welcome-message');
+            if(welcomeMsg) welcomeMsg.style.display = 'none';
+
+            const input = document.getElementById('search-input').value;
+            const cedulas = input.split(/[\s,]+/).map(c => c.trim()).filter(c => c);
+            
+            if (cedulas.length === 0) return alert("Por favor ingresa al menos una cédula.");
+
+            if (Database.clap.length === 0 && Database.subsuelo.length === 0 && Database.pyc.length === 0) {
+                alert("Atención: No has cargado ninguna Base de Datos. Ve a la pestaña 'Carga de Datos' primero.");
+            }
+
+            currentReportData = { clap: [], subsuelo: [], pyc: [] };
+
+            cedulas.forEach(cedula => {
+                // 1. Analizar CLAP
+                const clapRecords = Database.clap.filter(r => r.id === cedula);
+                if (clapRecords.length === 0) {
+                    currentReportData.clap.push({
+                        cedula, nombre: '-', empresa: '-', nivel: 'Ninguno', 
+                        fechaStr: '-', infoCursos: 'Sin practicas registradas en CLAP', allRecords: [], status: 'error'
+                    });
+                } else {
+                    currentReportData.clap.push(calculateClapLevel(cedula, clapRecords));
+                }
+
+                // 2. Analizar Subsuelo
+                const subRecords = Database.subsuelo.filter(r => r.id === cedula);
+                if (subRecords.length === 0) {
+                    currentReportData.subsuelo.push({ cedula, nombre: '-', empresa: '-', fechaStr: '-', score: 'Sin Induccion' });
+                } else {
+                    const latest = getLatestRecord(subRecords);
+                    currentReportData.subsuelo.push({
+                        cedula, nombre: latest.name, empresa: latest.company,
+                        fechaStr: latest.date ? latest.date.toLocaleDateString('es-ES') : 'N/A',
+                        score: latest.score
+                    });
+                }
+
+                // 3. Analizar P&C
+                const pycRecords = Database.pyc.filter(r => r.id === cedula);
+                if (pycRecords.length === 0) {
+                    currentReportData.pyc.push({ cedula, nombre: '-', empresa: '-', fechaStr: '-', score: 'Sin Induccion' });
+                } else {
+                    const latest = getLatestRecord(pycRecords);
+                    currentReportData.pyc.push({
+                        cedula, nombre: latest.name, empresa: latest.company,
+                        fechaStr: latest.date ? latest.date.toLocaleDateString('es-ES') : 'N/A',
+                        score: latest.score
+                    });
+                }
+            });
+
+            renderTables();
+            renderCharts();
+            document.getElementById('results-container').classList.remove('hidden');
+            document.getElementById('charts-container').classList.remove('hidden');
+            document.getElementById('btn-export').classList.remove('hidden');
+        }
+
+        // Función para limpiar la búsqueda y restaurar la vista
+        function clearSearch() {
+            // Limpiar input
+            document.getElementById('search-input').value = '';
+            
+            // Ocultar contenedores de resultados
+            document.getElementById('results-container').classList.add('hidden');
+            document.getElementById('charts-container').classList.add('hidden');
+            document.getElementById('btn-export').classList.add('hidden');
+            
+            // Mostrar mensaje de bienvenida si es que no hay búsquedas activas
+            const welcomeMsg = document.getElementById('welcome-message');
+            if(welcomeMsg) welcomeMsg.style.display = '';
+
+            // Limpiar memoria de consulta
+            currentReportData = { clap: [], subsuelo: [], pyc: [] };
+            
+            // Limpiar las tablas para liberar recursos
+            document.getElementById('tbody-clap').innerHTML = '';
+            document.getElementById('tbody-subsuelo').innerHTML = '';
+            document.getElementById('tbody-pyc').innerHTML = '';
+
+            // Destruir instancias de los gráficos
+            if(chartNivelesInstance) {
+                chartNivelesInstance.destroy();
+                chartNivelesInstance = null;
+            }
+            if(chartFase3Instance) {
+                chartFase3Instance.destroy();
+                chartFase3Instance = null;
+            }
+        }
+
+        function getLatestRecord(records) {
+            if (!records || records.length === 0) {
+                return { name: 'Desconocido', company: 'N/A', date: null, score: 'N/A' };
+            }
+            return records.reduce((latest, current) => {
+                if (!latest.date) return current;
+                if (!current.date) return latest;
+                return current.date > latest.date ? current : latest;
+            });
+        }
+
+        function calculateClapLevel(cedula, records) {
+            const allRecords = [...records].sort((a, b) => {
+                if (!a.date) return 1;
+                if (!b.date) return -1;
+                return b.date - a.date;
+            });
+
+            const isRequirementMet = (courseDef) => {
+                return allRecords.some(r => {
+                    const matchesName = courseDef.keys.some(kw => r.courseNorm.includes(kw));
+                    const isValidStatus = !r.statusStr.includes('vencido') && 
+                                          !r.statusStr.includes('no iniciado') && 
+                                          !r.statusStr.includes('progreso') &&
+                                          !r.statusStr.includes('reprobado');
+                    return matchesName && isValidStatus;
+                });
+            };
+
+            const meetsBasic = REQUIRED_COURSES.BASIC.every(isRequirementMet);
+            const meetsMedium = meetsBasic && REQUIRED_COURSES.MEDIUM.every(isRequirementMet);
+            const meetsAdvanced = meetsMedium && REQUIRED_COURSES.ADVANCED.every(isRequirementMet);
+
+            let nivel = 'Ninguno';
+            let badgeClass = 'bg-slate-100 text-slate-600 border border-slate-300';
+            if (meetsAdvanced) { nivel = 'Avanzado'; badgeClass = 'bg-violet-100 text-violet-700 border border-violet-300'; }
+            else if (meetsMedium) { nivel = 'Medio'; badgeClass = 'bg-blue-100 text-blue-700 border border-blue-300'; }
+            else if (meetsBasic) { nivel = 'Básico'; badgeClass = 'bg-emerald-100 text-emerald-700 border border-emerald-300'; }
+
+            const latestValid = getLatestRecord(records);
+            
+            let totalApprovedCount = 0;
+            REQUIRED_COURSES.BASIC.forEach(c => { if(isRequirementMet(c)) totalApprovedCount++; });
+            REQUIRED_COURSES.MEDIUM.forEach(c => { if(isRequirementMet(c)) totalApprovedCount++; });
+            REQUIRED_COURSES.ADVANCED.forEach(c => { if(isRequirementMet(c)) totalApprovedCount++; });
+
+            return {
+                cedula,
+                nombre: latestValid.name || 'Desconocido',
+                empresa: latestValid.company || 'N/A',
+                nivel,
+                badgeClass,
+                fechaStr: latestValid.date ? latestValid.date.toLocaleDateString('es-ES') : 'N/A',
+                infoCursos: `${totalApprovedCount}/13 Aprobados`,
+                allRecords: allRecords, 
+                status: allRecords.length > 0 ? 'ok' : 'error'
+            };
+        }
+
+        // --- Renderizado UI ---
+        function renderTables() {
+            const tClap = document.getElementById('tbody-clap');
+            tClap.innerHTML = currentReportData.clap.map(r => {
+                if (r.status === 'error' || r.allRecords.length === 0) {
+                    return `
+                        <tr class="hover:bg-slate-50 transition-colors">
+                            <td class="px-6 py-4 font-mono text-xs text-slate-600 align-middle">${r.cedula}</td>
+                            <td class="px-6 py-4 font-medium text-slate-800 align-middle">${r.nombre}</td>
+                            <td class="px-6 py-4 text-slate-600 align-middle">${r.empresa}</td>
+                            <td class="px-6 py-4 text-sm font-medium text-red-500 align-middle">Sin prácticas registradas en CLAP</td>
+                            <td class="px-6 py-4 text-center text-slate-500 align-middle">-</td>
+                            <td class="px-6 py-4 text-center text-slate-500 align-middle">-</td>
+                            <td class="px-6 py-4 text-center align-middle">
+                                <span class="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
+                                    ${r.nivel}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }
+
+                // Transformamos cada registro individual en su propia fila (Tr)
+                return r.allRecords.map(rec => {
+                    const d = rec.date ? rec.date.toLocaleDateString('es-ES') : 'Sin Fecha';
+                    
+                    let statusColor = 'text-emerald-700 bg-emerald-100 border-emerald-200';
+                    let statusText = 'Aprobado';
+                    
+                    if(rec.statusStr.includes('vencido')) { statusColor = 'text-red-700 bg-red-100 border-red-200'; statusText = 'Vencido'; }
+                    else if(rec.statusStr.includes('progreso')) { statusColor = 'text-orange-700 bg-orange-100 border-orange-200'; statusText = 'En Progreso'; }
+                    else if(rec.statusStr.includes('no iniciado')) { statusColor = 'text-slate-600 bg-slate-200 border-slate-300'; statusText = 'No Iniciado'; }
+
+                    return `
+                        <tr class="hover:bg-slate-50 transition-colors border-b border-slate-100">
+                            <td class="px-6 py-4 font-mono text-xs text-slate-600 align-middle">${r.cedula}</td>
+                            <td class="px-6 py-4 font-medium text-slate-800 align-middle">${r.nombre}</td>
+                            <td class="px-6 py-4 text-slate-600 align-middle">${r.empresa}</td>
+                            <td class="px-6 py-4 text-sm font-medium text-slate-700 align-middle w-1/3">${rec.courseRaw}</td>
+                            <td class="px-6 py-4 text-center text-xs text-slate-600 align-middle">${d}</td>
+                            <td class="px-6 py-4 text-center align-middle">
+                                <span class="text-[10px] font-bold px-2 py-1 rounded border ${statusColor} whitespace-nowrap uppercase tracking-wider">${statusText}</span>
+                            </td>
+                            <td class="px-6 py-4 text-center align-middle">
+                                <span class="px-3 py-1 rounded-full text-xs font-bold shadow-sm ${r.badgeClass}" title="Total Aprobados: ${r.infoCursos}">
+                                    ${r.nivel}
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }).join('');
+
+            const tSub = document.getElementById('tbody-subsuelo');
+            tSub.innerHTML = currentReportData.subsuelo.map(r => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-6 py-4 font-mono text-xs text-slate-600">${r.cedula}</td>
+                    <td class="px-6 py-4 font-medium text-slate-800">${r.nombre}</td>
+                    <td class="px-6 py-4 text-slate-600">${r.empresa}</td>
+                    <td class="px-6 py-4 text-slate-600">${r.fechaStr}</td>
+                    <td class="px-6 py-4 text-center font-bold ${r.score==='Sin Induccion' ? 'text-red-500' : 'text-blue-600'}">${r.score}</td>
+                </tr>
+            `).join('');
+
+            const tPyc = document.getElementById('tbody-pyc');
+            tPyc.innerHTML = currentReportData.pyc.map(r => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-6 py-4 font-mono text-xs text-slate-600">${r.cedula}</td>
+                    <td class="px-6 py-4 font-medium text-slate-800">${r.nombre}</td>
+                    <td class="px-6 py-4 text-slate-600">${r.empresa}</td>
+                    <td class="px-6 py-4 text-slate-600">${r.fechaStr}</td>
+                    <td class="px-6 py-4 text-center font-bold ${r.score==='Sin Induccion' ? 'text-red-500' : 'text-emerald-600'}">${r.score}</td>
+                </tr>
+            `).join('');
+        }
+
+        function renderCharts() {
+            let nivelesCount = { 'Avanzado': 0, 'Medio': 0, 'Básico': 0, 'Ninguno': 0 };
+            currentReportData.clap.forEach(r => nivelesCount[r.nivel]++);
+
+            let f3Count = { ok: 0, fail: 0 };
+            currentReportData.subsuelo.forEach(r => r.score !== 'Sin Induccion' ? f3Count.ok++ : f3Count.fail++);
+            currentReportData.pyc.forEach(r => r.score !== 'Sin Induccion' ? f3Count.ok++ : f3Count.fail++);
+
+            Chart.defaults.color = '#64748b';
+            Chart.defaults.font.family = 'Inter, sans-serif';
+
+            if(chartNivelesInstance) chartNivelesInstance.destroy();
+            if(chartFase3Instance) chartFase3Instance.destroy();
+
+            const totalClap = nivelesCount['Avanzado'] + nivelesCount['Medio'] + nivelesCount['Básico'] + nivelesCount['Ninguno'];
+            const pAvanzado = totalClap > 0 ? ((nivelesCount['Avanzado']/totalClap)*100).toFixed(1) : 0;
+            const pMedio = totalClap > 0 ? ((nivelesCount['Medio']/totalClap)*100).toFixed(1) : 0;
+            const pBasico = totalClap > 0 ? ((nivelesCount['Básico']/totalClap)*100).toFixed(1) : 0;
+            const pNinguno = totalClap > 0 ? ((nivelesCount['Ninguno']/totalClap)*100).toFixed(1) : 0;
+
+            const ctxNiveles = document.getElementById('chartNiveles').getContext('2d');
+            chartNivelesInstance = new Chart(ctxNiveles, {
+                type: 'doughnut',
+                data: {
+                    labels: [
+                        `Avanzado (${pAvanzado}%)`, 
+                        `Medio (${pMedio}%)`, 
+                        `Básico (${pBasico}%)`, 
+                        `Ninguno (${pNinguno}%)`
+                    ],
+                    datasets: [{
+                        data: [nivelesCount['Avanzado'], nivelesCount['Medio'], nivelesCount['Básico'], nivelesCount['Ninguno']],
+                        backgroundColor: ['#8b5cf6', '#3b82f6', '#10b981', '#ef4444'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { position: 'right' }, 
+                        title: { display: true, text: 'Distribución Niveles CLAP' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` Empleados: ${context.raw}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            const totalF3 = f3Count.ok + f3Count.fail;
+            const pOk = totalF3 > 0 ? ((f3Count.ok/totalF3)*100).toFixed(1) : 0;
+            const pFail = totalF3 > 0 ? ((f3Count.fail/totalF3)*100).toFixed(1) : 0;
+
+            const ctxFase3 = document.getElementById('chartFase3').getContext('2d');
+            chartFase3Instance = new Chart(ctxFase3, {
+                type: 'bar',
+                data: {
+                    labels: [`Con Inducción (${pOk}%)`, `Sin Inducción (${pFail}%)`],
+                    datasets: [{
+                        label: 'Empleados',
+                        data: [f3Count.ok, f3Count.fail],
+                        backgroundColor: ['#10b981', '#ef4444'],
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { display: false }, 
+                        title: { display: true, text: 'Estatus General Fase III' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return ` Empleados: ${context.raw}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+                }
+            });
+        }
+
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            const dateStr = new Date().toLocaleDateString('es-ES');
+            
+            doc.setFillColor(248, 250, 252);
+            doc.rect(0, 0, 210, 40, 'F');
+            doc.setTextColor(30, 41, 59);
+            doc.setFontSize(22);
+            doc.text("Reporte Cursus", 14, 20);
+            doc.setFontSize(10);
+            doc.setTextColor(124, 58, 237);
+            doc.text(`Conocimiento en Movimiento | Generado: ${dateStr}`, 14, 28);
+
+            let currentY = 50;
+
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(14);
+            doc.text("1. Nivel de Cumplimiento CLAP", 14, currentY);
+            
+            const clapBody = [];
+            currentReportData.clap.forEach(r => {
+                if (r.status === 'error' || r.status === 'warning' || r.allRecords.length === 0) {
+                    clapBody.push([r.cedula, r.nombre.substring(0,25), r.empresa.substring(0,20), 'Sin prácticas CLAP', '-', '-', r.nivel]);
+                } else {
+                    r.allRecords.forEach(rec => {
+                        let st = 'Aprobado';
+                        if(rec.statusStr.includes('vencido')) st = 'Vencido';
+                        else if(rec.statusStr.includes('progreso')) st = 'En Progreso';
+                        else if(rec.statusStr.includes('no iniciado')) st = 'No Iniciado';
+                        const d = rec.date ? rec.date.toLocaleDateString('es-ES') : 'N/A';
+                        
+                        clapBody.push([r.cedula, r.nombre.substring(0,25), r.empresa.substring(0,20), rec.courseRaw, d, st, r.nivel]);
+                    });
+                }
+            });
+            
+            doc.autoTable({
+                startY: currentY + 5,
+                head: [['Cédula', 'Nombre', 'Empresa', 'Curso', 'Fecha', 'Estado', 'Nivel']],
+                body: clapBody,
+                theme: 'grid',
+                headStyles: { fillColor: [139, 92, 246] },
+                styles: { fontSize: 8, textColor: [51, 65, 85] }
+            });
+
+            currentY = doc.lastAutoTable.finalY + 15;
+
+            if (currentY > 250) { doc.addPage(); currentY = 20; }
+            doc.setFontSize(14);
+            doc.text("2. Fase III - Subsuelo", 14, currentY);
+            
+            const subBody = currentReportData.subsuelo.map(r => [r.cedula, r.nombre.substring(0,25), r.fechaStr, String(r.score)]);
+            
+            doc.autoTable({
+                startY: currentY + 5,
+                head: [['Cédula', 'Nombre', 'Fecha', 'Calificación']],
+                body: subBody,
+                theme: 'grid',
+                headStyles: { fillColor: [59, 130, 246] }, 
+                styles: { fontSize: 8, textColor: [51, 65, 85] }
+            });
+
+            currentY = doc.lastAutoTable.finalY + 15;
+
+            if (currentY > 250) { doc.addPage(); currentY = 20; }
+            doc.setFontSize(14);
+            doc.text("3. Fase III - Perforación", 14, currentY);
+            
+            const pycBody = currentReportData.pyc.map(r => [r.cedula, r.nombre.substring(0,25), r.fechaStr, String(r.score)]);
+            
+            doc.autoTable({
+                startY: currentY + 5,
+                head: [['Cédula', 'Nombre', 'Fecha', 'Calificación']],
+                body: pycBody,
+                theme: 'grid',
+                headStyles: { fillColor: [16, 185, 129] }, 
+                styles: { fontSize: 8, textColor: [51, 65, 85] }
+            });
+
+            doc.save(`Reporte_PCT_${dateStr.replace(/\//g,'-')}.pdf`);
+        }
+
+    </script>
+</body>
+</html>
